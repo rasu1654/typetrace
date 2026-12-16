@@ -1,6 +1,6 @@
 [package]
 name = "typetrace"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 license = "MIT"
 description = "Local-only typing analytics: speed, accuracy, per-app usage, streaks. Never stores what you type."

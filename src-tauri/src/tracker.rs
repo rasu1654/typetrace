@@ -23,7 +23,7 @@ pub struct KeyEvent {
 pub struct Live {
     /// Speed over the last few seconds; 0 when not typing.
     pub wpm: u32,
-    /// Today's average speed, by the same rule as the dashboard.
+    /// All-time average speed, by the same rule as the dashboard.
     pub avg: u32,
     pub today_words: u64,
     pub typing: bool,
@@ -170,6 +170,8 @@ pub struct Tracker {
     today_chars: u64,
     /// Today's pauses per bucket: total milliseconds and how many.
     today_gaps: ([u64; 7], [u64; 7]),
+    /// The same, summed over all days before today.
+    past_gaps: ([u64; 7], [u64; 7]),
     run_start: i64,
     last_char_ms: i64,
     break_sent: bool,
@@ -246,6 +248,7 @@ struct History {
     today_words: u64,
     today_chars: u64,
     today_gaps: ([u64; 7], [u64; 7]),
+    past_gaps: ([u64; 7], [u64; 7]),
     best_day: u64,
     before_today: u64,
     streak_before: u32,
@@ -265,6 +268,10 @@ fn history(store: &Store, day: NaiveDate) -> History {
             }
         } else if d < day {
             by_day.entry(d).or_default().add(&m);
+            for i in 0..7 {
+                h.past_gaps.0[i] += m.g[i] as u64;
+                h.past_gaps.1[i] += m.n[i] as u64;
+            }
         }
     }
     h.today_chars = today.c;
@@ -311,6 +318,7 @@ impl Tracker {
             told_words: h.today_words,
             today_chars: h.today_chars,
             today_gaps: h.today_gaps,
+            past_gaps: h.past_gaps,
             run_start: 0,
             last_char_ms: 0,
             break_sent: false,
@@ -330,6 +338,7 @@ impl Tracker {
         self.told_words = h.today_words;
         self.today_chars = h.today_chars;
         self.today_gaps = h.today_gaps;
+        self.past_gaps = h.past_gaps;
         self.best_day = h.best_day;
         self.before_today = h.before_today;
         self.streak_before = h.streak_before;
@@ -666,9 +675,9 @@ impl Tracker {
         // Average: only pauses up to the user's gap setting count as typing time.
         let (mut ms, mut n) = (0u64, 0u64);
         for (i, edge) in GAP_EDGES_MS.iter().enumerate() {
-            if same_day && *edge <= self.cfg.gap_secs * 1000 {
-                ms += self.today_gaps.0[i];
-                n += self.today_gaps.1[i];
+            if *edge <= self.cfg.gap_secs * 1000 {
+                ms += self.past_gaps.0[i] + self.today_gaps.0[i];
+                n += self.past_gaps.1[i] + self.today_gaps.1[i];
             }
         }
         let avg = if ms > 0 {
@@ -871,6 +880,23 @@ mod tests {
         let later = Local.with_ymd_and_hms(2026, 3, 2, 10, 5, 0).unwrap();
         let live = t.live(later);
         assert_eq!((live.wpm, live.typing, live.avg), (0, false, 60));
+    }
+
+    #[test]
+    fn average_speed_is_all_time_and_survives_a_new_day() {
+        let (mut t, store) = tracker("avg-all");
+        let now = Local.with_ymd_and_hms(2026, 3, 2, 10, 0, 0).unwrap();
+        let mut old = Minute {
+            t: (now - chrono::Duration::days(3)).timestamp() / 60,
+            a: "code.exe".into(),
+            ..Default::default()
+        };
+        old.n[0] = 300;
+        old.g[0] = 60_000; // 60 wpm, three days ago
+        store.append_minutes(&[old]);
+        t.reset(now);
+        assert_eq!(t.live(now).avg, 60, "nothing typed today yet");
+        assert_eq!(t.live(now + chrono::Duration::days(1)).avg, 60, "after midnight");
     }
 
     #[test]

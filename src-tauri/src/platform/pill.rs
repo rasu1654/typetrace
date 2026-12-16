@@ -401,7 +401,7 @@ fn draw(c: &mut Canvas, st: &PillState, open: bool, s: f64) -> Vec<Label> {
             },
         ];
     }
-    // While typing: the speed right now. Otherwise: today's average.
+    // While typing: the speed right now. Otherwise: the all-time average.
     let now = st.live.typing && st.live.wpm > 0;
     let number = if st.live.paused {
         "\u{2013}".to_string()

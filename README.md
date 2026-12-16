@@ -93,7 +93,7 @@ The heatmap shades every key by how often you press it. The shortcut list shows 
 
 A slim pill sits on the edge of your screen and takes almost no space. Hover it and it opens:
 
-- your **live speed while you type**, and **today's average** when you stop,
+- your **live speed while you type**, and your **all-time average** when you stop,
 - today's **words** and progress towards your goal,
 - a **pause** button and a button that opens the dashboard.
 
